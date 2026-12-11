@@ -35,3 +35,8 @@ Thumbs.db
 input.txt
 shakespeare.npz
 tok.json
+
+# session scratch
+build_log.txt
+probe_nan*.py
+pwtest.txt
