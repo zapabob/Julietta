@@ -48,3 +48,7 @@ packages = ["julietta"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# importlib mode keeps pytest from putting the repo root on sys.path, so the
+# installed (compiled) package is imported instead of the extension-less
+# source tree when running tests from a checkout without a built _core.
+addopts = "--import-mode=importlib"
