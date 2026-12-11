@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+*.npz
+.venv/
+venv/
+
+# CMake / compilers
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+build.ninja
+*.obj
+*.pdb
+*.lib
+*.exp
+
+# compiled extension
+*.pyd
+*.so
+julietta/_core*
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# example artifacts
+input.txt
+shakespeare.npz
+tok.json
