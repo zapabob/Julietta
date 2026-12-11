@@ -54,6 +54,8 @@ jobs:
           merge-multiple: true
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-merged
         # Trusted publishing: configure "julietta" at
         # https://pypi.org/manage/account/publishing/ with this repo+workflow,
         # or set a PYPI_API_TOKEN secret and use twine upload instead.
