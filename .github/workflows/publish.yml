@@ -25,7 +25,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Jimver/cuda-toolkit@v0.2.17
+      - uses: Jimver/cuda-toolkit@v0.2.36
         with:
           cuda: "12.6.3"
           method: network
