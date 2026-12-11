@@ -1,13 +1,8 @@
 """End-to-end training tests: tiny GPT learns a repeated pattern; checkpoint
 save/load round-trips; deterministic generation; optimizers behave."""
 
-import os
-import sys
-
 import numpy as np
 import pytest
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import julietta as jt
 from julietta import nn, trainer
