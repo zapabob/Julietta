@@ -1,4 +1,4 @@
-include LICENSE README.md CHANGELOG.md
+include LICENSE README.md CHANGELOG.md CMakeLists.txt
 recursive-include include *.hpp
 recursive-include src *.cpp *.cu
 recursive-include julietta *.py
