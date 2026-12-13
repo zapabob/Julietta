@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (2026-12-13)
+
+- Prebuilt native wheels for CPython 3.9–3.15 on Windows x64, Linux x64 and
+  ARM64, and macOS Intel and Apple Silicon.
+- Windows and Linux x64 wheels include the CUDA runtime and support CPU-only
+  hosts. Use `julietta.cuda_built` to check the build and `cuda_available()`
+  to check the device.
+- Release builds require the requested backend, test each installed wheel and
+  check the complete set of artifacts before publishing to PyPI.
+
 ## 0.1.0 (2026-12-12)
 
 Initial public release.

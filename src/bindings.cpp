@@ -453,5 +453,10 @@ PYBIND11_MODULE(_core, m) {
            py::arg("params"), py::arg("lr") = 1e-3f, py::arg("betas") = py::make_tuple(0.9f, 0.999f),
            py::arg("eps") = 1e-8f, py::arg("weight_decay") = 0.01f);
 
-  m.attr("__version__") = "0.1.0";
+  m.attr("__version__") = JULIETTA_VERSION;
+#ifdef JULIETTA_CUDA
+  m.attr("cuda_built") = true;
+#else
+  m.attr("cuda_built") = false;
+#endif
 }

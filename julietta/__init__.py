@@ -25,6 +25,7 @@ from julietta._core import (  # noqa: F401
     concat,
     cross_entropy,
     cuda_available,
+    cuda_built,
     cuda_device_count,
     cuda_device_name,
     div,
@@ -74,12 +75,9 @@ from julietta._core import (  # noqa: F401
     zeros,
 )
 
-try:  # optional high-level API
-    from julietta import nn  # noqa: F401
-except ImportError:  # pragma: no cover
-    pass
+from julietta import nn  # noqa: F401
 
-__version__ = "0.1.0"
+__version__ = _core.__version__
 
 
 @contextmanager

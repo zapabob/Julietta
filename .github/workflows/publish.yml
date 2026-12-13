@@ -4,58 +4,122 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "PyPI version to publish from main (leave empty to build and test only)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: julietta-publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-sdist:
-    runs-on: ubuntu-latest
+  sdist:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade build twine
-      - name: Build sdist
-        run: python -m build --sdist
-      - uses: actions/upload-artifact@v4
+      - run: python -m pip install build
+      - run: python -m build --sdist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sdist
+          name: dist-sdist
           path: dist/*.tar.gz
+          if-no-files-found: error
 
-  build-wheel-windows-cuda:
-    runs-on: windows-latest
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        group: [older, newer]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: Jimver/cuda-toolkit@v0.2.36
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          cuda: "12.6.3"
-          method: network
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Build wheel
+      - run: python -m pip install cibuildwheel==4.4.0
+      - name: Prepare CUDA for Windows and manylinux x86-64
+        if: matrix.os == 'windows-2022' || matrix.os == 'ubuntu-24.04'
+        shell: bash
         run: |
-          python -m pip install --upgrade build
-          python -m build --wheel
-      - uses: actions/upload-artifact@v4
+          python .github/install_cuda.py "$RUNNER_TEMP/cuda"
+          cp "$RUNNER_TEMP/cuda/LICENSE" julietta/LICENSE-CUDA.txt
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            echo "$RUNNER_TEMP\cuda\bin" >> "$GITHUB_PATH"
+            echo "CUDA_PATH=$RUNNER_TEMP\cuda" >> "$GITHUB_ENV"
+            echo "CUDACXX=$RUNNER_TEMP\cuda\bin\nvcc.exe" >> "$GITHUB_ENV"
+          else
+            echo "CIBW_CONTAINER_ENGINE=docker; create_args: --volume=$RUNNER_TEMP/cuda:/opt/cuda:ro" >> "$GITHUB_ENV"
+          fi
+      - name: Build, repair and test installed wheels
+        env:
+          CIBW_BUILD: ${{ matrix.group == 'older' && 'cp3{9,10,11,12}-*' || 'cp3{13,14,15}-*' }}
+          CIBW_ENVIRONMENT_WINDOWS: >-
+            JULIETTA_REQUIRE_CUDA=1 JULIETTA_CUDA_ARCH="75;80-real;90-real;120-real"
+          CIBW_ENVIRONMENT_LINUX: ${{ matrix.os == 'ubuntu-24.04' && 'JULIETTA_REQUIRE_CUDA=1 CUDACXX=/opt/cuda/bin/nvcc JULIETTA_CUDA_ARCH="75;80-real;90-real;120-real"' || 'JULIETTA_DISABLE_CUDA=1' }}
+          CIBW_ENVIRONMENT_MACOS: JULIETTA_DISABLE_CUDA=1
+        run: python -m cibuildwheel --output-dir wheelhouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wheel-windows
-          path: dist/*.whl
+          name: dist-${{ matrix.os }}-${{ matrix.group }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  verify:
+    needs: [sdist, wheels]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: python -m pip install twine
+      - name: Check metadata, version, platforms and native files
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python -m twine check --strict dist/*
+          python .github/check_dist.py
+          sha256sum dist/* >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-distributions
+          path: dist/*
+          if-no-files-found: error
 
   publish:
-    needs: [build-sdist, build-wheel-windows-cuda]
-    runs-on: ubuntu-latest
-    environment: pypi
+    if: github.event_name == 'release' || (github.ref == 'refs/heads/main' && inputs.version != '')
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/julietta/
     permissions:
-      id-token: write   # PyPI trusted publishing
+      id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: dist-merged
-          merge-multiple: true
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist-merged
-        # Trusted publishing: configure "julietta" at
-        # https://pypi.org/manage/account/publishing/ with this repo+workflow,
-        # or set a PYPI_API_TOKEN secret and use twine upload instead.
+          name: verified-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

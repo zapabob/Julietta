@@ -1,7 +1,7 @@
 [build-system]
 requires = [
-  "setuptools>=64",
-  "pybind11>=2.12",
+  "setuptools>=77",
+  "pybind11>=3.0",
   "cmake>=3.24",
   "ninja>=1.11",
 ]
@@ -9,26 +9,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "julietta"
-version = "0.1.0"
+version = "0.2.0"
 description = "A compact PyTorch-style LLM training and inference library in C++/CUDA, driven from Python"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "zapabob" }]
 keywords = ["deep-learning", "llm", "cuda", "autograd", "transformer"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS :: MacOS X",
   "Programming Language :: C++",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = ["numpy>=1.22"]
@@ -44,6 +48,17 @@ Issues = "https://github.com/zapabob/Julietta/issues"
 
 [tool.setuptools]
 packages = ["julietta"]
+
+[tool.setuptools.package-data]
+julietta = ["LICENSE-CUDA.txt"]
+
+[tool.cibuildwheel]
+build = "cp3{9,10,11,12,13,14,15}-*"
+skip = "*-musllinux_*"
+archs = ["native"]
+test-extras = ["test"]
+test-command = "python -I -m pytest -q {project}/tests"
+test-environment = { OMP_NUM_THREADS = "2" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

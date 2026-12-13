@@ -4,5 +4,4 @@ recursive-include src *.cpp *.cu
 recursive-include julietta *.py
 recursive-include examples *.py
 recursive-include tests *.py
-recursive-include .github *.yml
 global-exclude __pycache__ *.py[cod] *.pyd *.so build CMakeFiles

@@ -5,43 +5,51 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test-cpu:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
     env:
       JULIETTA_DISABLE_CUDA: "1"
+      OMP_NUM_THREADS: "2"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install
+      - name: Install from the source distribution
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          pip install .[test]
-      - name: Run tests (CPU)
-        run: pytest tests/ -v --ignore=tests/test_cuda.py
+          python -m pip install build pytest
+          python -m build --sdist
+          python -m pip install dist/*.tar.gz
+      - run: python -I -m pytest -q tests
 
   build-cuda-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    env:
+      JULIETTA_REQUIRE_CUDA: "1"
+      OMP_NUM_THREADS: "2"
     steps:
-      - uses: actions/checkout@v4
-      - uses: Jimver/cuda-toolkit@v0.2.36
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          cuda: "12.6.3"
-          method: network
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Build wheel with CUDA
+      - name: Compile with CUDA and test without a GPU
         run: |
-          python -m pip install --upgrade pip build
-          python -m build --wheel
-      - uses: actions/upload-artifact@v4
-        with:
-          name: julietta-cuda-wheel
-          path: dist/*.whl
+          python .github/install_cuda.py "$env:RUNNER_TEMP\cuda"
+          $env:CUDA_PATH = "$env:RUNNER_TEMP\cuda"
+          $env:CUDACXX = "$env:CUDA_PATH\bin\nvcc.exe"
+          $env:Path = "$env:CUDA_PATH\bin;$env:Path"
+          python -m pip install ".[test]"
+          python -I -m pytest -q tests
